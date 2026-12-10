@@ -3,7 +3,7 @@
 // @namespace    siap-go-pacote
 // @version      1.0.0
 // @description  Carrega os modulos de Planejamento, Conteudos/Frequencia, Notas e Conferencia no SIAP-GO com atualizacao centralizada.
-// @author       Hasley Rodrigo Pereira
+// @author       Rodrigo Lima
 // @match        *://*.educacao.go.gov.br/*
 // @match        *://siap.educacao.go.gov.br/*
 // @updateURL    https://raw.githubusercontent.com/fuudigo/kidvampi/main/siap_assistente_goias.user.js
