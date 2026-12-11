@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         04 - SIAP GO - Conferencia (UX Baloes e Copiar Relatorio v2.2)
+// @name         04 - SIAP GO - Conferencia (Fluxo Conteudos -> Frequencia -> Notas v2.3)
 // @namespace    siap-go-modular
-// @version      2.2
-// @description  Conferencia e Pre-Conselho com painel flutuante/arrastavel, baloes de ajuda, copiar relatorio e recuperacao de erro.
+// @version      2.3
+// @description  Percorre Conteudos -> Frequencia -> Notas na mesma turma antes de avancar para a proxima turma.
 // @match        *://*.educacao.go.gov.br/*
 // @match        *://siap.educacao.go.gov.br/*
 // @grant        none
@@ -77,12 +77,37 @@
 
   const getTurmas = () => [...(document.getElementById('cphFuncionalidade_gdvListagem')?.querySelectorAll('tr') || [])].slice(1).map((tr, i) => { const td = tr.querySelectorAll('td'); const cmdEl = tr.querySelector('[href*="Select$"], [onclick*="Select$"]'); const fonteCmd = (cmdEl?.getAttribute('href') || cmdEl?.getAttribute('onclick') || tr.getAttribute('onclick') || ''); const m = fonteCmd.match(/Select\$\d+/i); const rot = [td[7]?.innerText, td[6]?.innerText, td[5]?.innerText].map((x) => (x || '').trim()).filter(Boolean).join(' - ') || ('Linha ' + (i + 1)); return { i, key: i + '|' + rot, cmd: m ? m[0] : ('Select$' + i), rot }; });
   const acionarSelecaoLinha = (alvo) => { const tr = document.getElementById('cphFuncionalidade_gdvListagem')?.querySelectorAll('tr')?.[alvo.i + 1]; const linkSel = tr?.querySelector('a[href*="Select$"], input[onclick*="Select$"], [onclick*="Select$"]'); if (linkSel) { linkSel.click(); return; } if (typeof window.__doPostBack === 'function') { window.__doPostBack('ctl00$ctl00$cphFuncionalidade$gdvListagem', alvo.cmd); return; } tr?.click(); };
-  const acionarModuloDiario = (c) => { const bCont = document.getElementById('cphFuncionalidade_btnAuxiliar1') || document.getElementById('cphFuncionalidade_cphCampos_BtnConteudo') || document.getElementById('cphFuncionalidade_cphCampos_BtnConteudos'); const bFreq = document.getElementById('cphFuncionalidade_btnAuxiliar2') || document.getElementById('cphFuncionalidade_cphCampos_BtnFrequencia'); const bNotas = document.getElementById('cphFuncionalidade_btnAuxiliar3') || document.getElementById('cphFuncionalidade_cphCampos_BtnNotas'); const bEdit = document.getElementById('cphFuncionalidade_btnEditar'); if (bCont && vis(bCont) && !bCont.disabled) { c.fase = 'CONTEUDO'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bCont.click(); return true; } if (bFreq && vis(bFreq) && !bFreq.disabled) { c.fase = 'FREQUENCIA'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bFreq.click(); return true; } if (bNotas && vis(bNotas) && !bNotas.disabled) { c.fase = 'NOTAS'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bNotas.click(); return true; } if (bEdit && vis(bEdit) && !bEdit.disabled) { c.fase = 'CONTEUDO'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bEdit.click(); return true; } return false; };
+
+  const acionarModuloDiario = (c) => {
+    const bCont = document.getElementById('cphFuncionalidade_btnAuxiliar1') || document.getElementById('cphFuncionalidade_cphCampos_BtnConteudo') || document.getElementById('cphFuncionalidade_cphCampos_BtnConteudos');
+    const bFreq = document.getElementById('cphFuncionalidade_btnAuxiliar2') || document.getElementById('cphFuncionalidade_cphCampos_BtnFrequencia');
+    const bNotas = document.getElementById('cphFuncionalidade_btnAuxiliar3') || document.getElementById('cphFuncionalidade_cphCampos_BtnNotas');
+    const bEdit = document.getElementById('cphFuncionalidade_btnEditar');
+    const prox = c.proximaFase || 'CONTEUDO';
+    c.proximaFase = null;
+    c.executouFaltantesNestaTurma = false;
+
+    if (prox === 'CONTEUDO') {
+      if (bCont && vis(bCont) && !bCont.disabled) { c.fase = 'CONTEUDO'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bCont.click(); return true; }
+      if (bEdit && vis(bEdit) && !bEdit.disabled) { c.fase = 'CONTEUDO'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bEdit.click(); return true; }
+      c.proximaFase = 'FREQUENCIA';
+    }
+    if (prox === 'FREQUENCIA' || c.proximaFase === 'FREQUENCIA') {
+      c.proximaFase = null;
+      if (bFreq && vis(bFreq) && !bFreq.disabled) { c.fase = 'FREQUENCIA'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bFreq.click(); return true; }
+      c.proximaFase = 'NOTAS';
+    }
+    if (prox === 'NOTAS' || c.proximaFase === 'NOTAS') {
+      c.proximaFase = null;
+      if (bNotas && vis(bNotas) && !bNotas.disabled) { c.fase = 'NOTAS'; c.etapa = 'INTERNA'; c.esp = Date.now() + 1600; sal(c); bNotas.click(); return true; }
+    }
+    return false;
+  };
 
   const css = document.createElement('style'); css.textContent = '#siap-aux-box{position:fixed;right:16px;bottom:16px;width:365px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;z-index:99999;font-family:system-ui,sans-serif;font-size:12px;color:#1e293b;box-shadow:0 8px 24px rgba(15,23,42,.22);} #siap-aux-box.minimizado #m4-corpo{display:none;} .m4-ajuda{display:none;font-size:11px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:6px;padding:7px 8px;margin-bottom:6px;line-height:1.4;}'; document.head.appendChild(css);
   const box = document.createElement('div'); box.id = 'siap-aux-box';
-  box.innerHTML = '<div id="m4-hdr" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;margin:-10px -10px 8px -10px;background:#1e3a8a;color:#fff;border-radius:9px 9px 0 0;font-weight:700;cursor:move;"><span>4. Conferência (v2.2)</span><span style="display:inline-flex;gap:4px;align-items:center;"><button type="button" id="m4-help" title="Ajuda" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(255,255,255,0.22);color:#fff;font-weight:700;cursor:pointer;">?</button><button type="button" id="m4-rst" title="Destravar estado" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(255,255,255,0.18);color:#fff;font-weight:700;cursor:pointer;">↺</button><button type="button" id="m4-min" title="Minimizar" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(255,255,255,0.18);color:#fff;font-weight:700;cursor:pointer;">−</button><button type="button" id="m4-x" title="Fechar" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(220,38,38,0.88);color:#fff;font-weight:700;cursor:pointer;">×</button></span></div>' +
-    '<div id="m4-corpo"><div id="m4-ajuda" class="m4-ajuda"><b>Dicas:</b><br>• Liste as turmas antes de iniciar e marque as desejadas.<br>• Use <b>PAUSAR</b> no canto inferior esquerdo para revisar uma turma.<br>• Ao concluir, abra o relatório e clique em <b>Copiar texto</b>.</div><div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-bottom:4px;"><span id="m4-inf"></span><span id="m4-cnt" style="font-weight:600;"></span></div>' +
+  box.innerHTML = '<div id="m4-hdr" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;margin:-10px -10px 8px -10px;background:#1e3a8a;color:#fff;border-radius:9px 9px 0 0;font-weight:700;cursor:move;"><span>4. Conferência (v2.3)</span><span style="display:inline-flex;gap:4px;align-items:center;"><button type="button" id="m4-help" title="Ajuda" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(255,255,255,0.22);color:#fff;font-weight:700;cursor:pointer;">?</button><button type="button" id="m4-rst" title="Destravar estado" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(255,255,255,0.18);color:#fff;font-weight:700;cursor:pointer;">↺</button><button type="button" id="m4-min" title="Minimizar" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(255,255,255,0.18);color:#fff;font-weight:700;cursor:pointer;">−</button><button type="button" id="m4-x" title="Fechar" style="width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,0.4);border-radius:4px;background:rgba(220,38,38,0.88);color:#fff;font-weight:700;cursor:pointer;">×</button></span></div>' +
+    '<div id="m4-corpo"><div id="m4-ajuda" class="m4-ajuda"><b>Dicas:</b><br>• Percorre Conteúdos ➔ Frequência ➔ Notas em cada turma.<br>• Use <b>PAUSAR</b> no canto inferior esquerdo para revisar uma turma.<br>• Ao concluir, abra o relatório e clique em <b>Copiar texto</b>.</div><div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-bottom:4px;"><span id="m4-inf"></span><span id="m4-cnt" style="font-weight:600;"></span></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:5px;"><button id="m4-all" style="flex:1;padding:4px;font-size:11px;cursor:pointer;">Marcar todas</button><button id="m4-none" style="flex:1;padding:4px;font-size:11px;cursor:pointer;">Desmarcar todas</button></div>' +
     '<div id="m4-chk-lista" style="max-height:145px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;padding:5px 7px;background:#f8fafc;margin-bottom:7px;display:flex;flex-direction:column;gap:4px;"></div>' +
     '<button id="m4-conf" style="width:100%;padding:7px;margin-bottom:6px;background:#0284c7;color:#fff;border:none;border-radius:5px;font-weight:700;cursor:pointer;">Conferir (mês atual)</button>' +
@@ -105,11 +130,67 @@
   document.getElementById('m4-all').onclick = () => { chkBoxEl.querySelectorAll('input.m4-turma-chk').forEach((c) => { c.checked = true; }); salvarMarcacoesAtuais(); };
   document.getElementById('m4-none').onclick = () => { chkBoxEl.querySelectorAll('input.m4-turma-chk').forEach((c) => { c.checked = false; }); salvarMarcacoesAtuais(); };
   const obterTurmasMarcadas = () => { const todas = getTurmas(); const keys = new Set([...chkBoxEl.querySelectorAll('input.m4-turma-chk:checked')].map((c) => c.dataset.key)); return todas.filter((t) => keys.has(t.key)); };
-  const iniciarFluxo = (modo) => { const sel = obterTurmasMarcadas(); if (!sel.length) { document.getElementById('m4-st').textContent = 'Marque ao menos uma turma após Listar.'; return; } sal({ ativo: true, pausado: false, retornandoNotasParaLista: false, modo, etapa: 'SEL', bim: document.getElementById('cphFuncionalidade_cphCampos_ddlBimestre')?.value || '', turmas: sel, idx: 0, fase: null, aguardandoVolta: false, lista: [], esp: Date.now() + 300 }); };
+  const iniciarFluxo = (modo) => { const sel = obterTurmasMarcadas(); if (!sel.length) { document.getElementById('m4-st').textContent = 'Marque ao menos uma turma após Listar.'; return; } sal({ ativo: true, pausado: false, retornandoNotasParaLista: false, modo, etapa: 'SEL', bim: document.getElementById('cphFuncionalidade_cphCampos_ddlBimestre')?.value || '', turmas: sel, idx: 0, fase: null, faseConcluida: null, proximaFase: 'CONTEUDO', aguardandoVolta: false, executouFaltantesNestaTurma: false, lista: [], esp: Date.now() + 300 }); };
   document.getElementById('m4-conf').onclick = () => iniciarFluxo('NORMAL');
   document.getElementById('m4-pre').onclick = () => iniciarFluxo('PRE_CONSELHO');
   document.getElementById('m4-stop').onclick = () => { const c = ler(); if (c) { const encerrado = { ...c, ativo: false, pausado: false, retornandoNotasParaLista: false }; sal(encerrado); abrirRelatorioFinal(encerrado); } };
   document.getElementById('m4-ver-rel').onclick = () => { const c = ler(); if (c?.lista?.length) abrirRelatorioFinal(c); };
 
-  setInterval(() => { sincronizarChecklist(); const c = ler(); document.getElementById('m4-inf').textContent = getTurmas().length + ' turma(s) na grade'; document.getElementById('m4-stop').style.display = c?.ativo ? 'block' : 'none'; document.getElementById('m4-ver-rel').style.display = (!c?.ativo && c?.lista?.length) ? 'block' : 'none'; document.getElementById('m4-st').textContent = c?.ativo ? (c.pausado ? '[PAUSADO] ' : '[RODANDO] ') + c.modo + ' • ' + (c.idx + 1) + '/' + c.turmas.length + ' (' + c.etapa + ')' : (c?.lista?.length ? 'Concluído (' + c.lista.length + ' turma(s))' : 'Pronto (aguardando clique)'); if (!c?.ativo || c.pausado || emPost() || Date.now() < (c.esp || 0)) return; if (c.aguardandoVolta || c.retornandoNotasParaLista) { c.aguardandoVolta = false; c.retornandoNotasParaLista = false; c.idx += 1; if (c.idx >= c.turmas.length) { const encerrado = { ...c, ativo: false, pausado: false }; sal(encerrado); abrirRelatorioFinal(encerrado); return; } ['cphFuncionalidade_cphCampos_ddlComposicao','cphFuncionalidade_cphCampos_ddlSerie','cphFuncionalidade_cphCampos_ddlTurno','cphFuncionalidade_cphCampos_ddlDisciplina'].forEach((id) => { const s = document.getElementById(id); if (s && !s.disabled) { const z = [...s.options].find((o) => o.value === '0'); if (z) s.value = z.value; } }); const b = document.getElementById('cphFuncionalidade_cphCampos_ddlBimestre'); if (b && c.bim) dispSel(b, c.bim); c.etapa = 'SEL'; c.esp = Date.now() + 1800; sal(c); document.getElementById('cphFuncionalidade_btnListar')?.click(); return; } const alvo = c.turmas[c.idx]; if (!alvo) { sal({ ...c, ativo: false }); return; } if (c.etapa === 'SEL') { c.etapa = 'ABRIR'; c.esp = Date.now() + 1400; sal(c); acionarSelecaoLinha(alvo); return; } if (c.etapa === 'ABRIR') { acionarModuloDiario(c); } }, 1000);
+  setInterval(() => {
+    sincronizarChecklist();
+    const c = ler();
+    document.getElementById('m4-inf').textContent = getTurmas().length + ' turma(s) na grade';
+    document.getElementById('m4-stop').style.display = c?.ativo ? 'block' : 'none';
+    document.getElementById('m4-ver-rel').style.display = (!c?.ativo && c?.lista?.length) ? 'block' : 'none';
+    const faseRot = c?.proximaFase || c?.fase || c?.etapa || '';
+    document.getElementById('m4-st').textContent = c?.ativo ? (c.pausado ? '[PAUSADO] ' : '[RODANDO] ') + c.modo + ' • ' + (c.idx + 1) + '/' + c.turmas.length + ' (' + faseRot + ')' : (c?.lista?.length ? 'Concluído (' + c.lista.length + ' turma(s))' : 'Pronto (aguardando clique)');
+    if (!c?.ativo || c.pausado || emPost() || Date.now() < (c.esp || 0)) return;
+
+    if (c.aguardandoVolta || c.retornandoNotasParaLista) {
+      c.aguardandoVolta = false;
+      c.retornandoNotasParaLista = false;
+      if (c.faseConcluida === 'CONTEUDO') {
+        c.proximaFase = 'FREQUENCIA';
+        c.etapa = 'ABRIR';
+        c.esp = Date.now() + 600;
+        sal(c);
+        return;
+      }
+      if (c.faseConcluida === 'FREQUENCIA') {
+        c.proximaFase = 'NOTAS';
+        c.etapa = 'ABRIR';
+        c.esp = Date.now() + 600;
+        sal(c);
+        return;
+      }
+      c.faseConcluida = null;
+      c.proximaFase = 'CONTEUDO';
+      c.idx += 1;
+      if (c.idx >= c.turmas.length) {
+        const encerrado = { ...c, ativo: false, pausado: false };
+        sal(encerrado);
+        abrirRelatorioFinal(encerrado);
+        return;
+      }
+      ['cphFuncionalidade_cphCampos_ddlComposicao','cphFuncionalidade_cphCampos_ddlSerie','cphFuncionalidade_cphCampos_ddlTurno','cphFuncionalidade_cphCampos_ddlDisciplina'].forEach((id) => { const s = document.getElementById(id); if (s && !s.disabled) { const z = [...s.options].find((o) => o.value === '0'); if (z) s.value = z.value; } });
+      const b = document.getElementById('cphFuncionalidade_cphCampos_ddlBimestre'); if (b && c.bim) dispSel(b, c.bim);
+      c.etapa = 'SEL';
+      c.esp = Date.now() + 1800;
+      sal(c);
+      document.getElementById('cphFuncionalidade_btnListar')?.click();
+      return;
+    }
+
+    const alvo = c.turmas[c.idx];
+    if (!alvo) { sal({ ...c, ativo: false }); return; }
+    if (c.etapa === 'SEL') { c.etapa = 'ABRIR'; c.esp = Date.now() + 1400; sal(c); acionarSelecaoLinha(alvo); return; }
+    if (c.etapa === 'ABRIR') {
+      if (!acionarModuloDiario(c)) {
+        c.faseConcluida = 'NOTAS';
+        c.aguardandoVolta = true;
+        c.esp = Date.now() + 500;
+        sal(c);
+      }
+    }
+  }, 1000);
 })();
